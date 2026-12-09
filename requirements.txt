@@ -1,7 +1,8 @@
-fastapi
-uvicorn
-google-generativeai
-google-cloud-storage
-requests
-moviepy
-pydantic
+fastapi==0.162.5
+uvicorn==0.54.0
+google-generativeai==0.8.6
+google-cloud-storage==3.18.0
+requests==2.34.2
+# moviepy 2.x حذف moviepy.editor الذي يعتمد عليه الكود، لذا نثبّت آخر إصدار 1.x
+moviepy==1.0.3
+pydantic==2.14.4

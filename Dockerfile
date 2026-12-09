@@ -11,8 +11,16 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# نسخ كود التطبيق
+# نسخ كود التطبيق (بما فيه حزمة الحماية haris)
 COPY . .
+
+# 🛡️ إعدادات حارس: Cloud Run يضع بروكسي واحداً أمام التطبيق
+ENV HARIS_TRUSTED_HOPS=1 \
+    HARIS_DATA_DIR=/tmp/haris
+
+# 🔒 تشغيل التطبيق بمستخدم عادي بدل root لتقليل أثر أي اختراق
+RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
+USER appuser
 
 # تشغيل خادم المخرج على المنفذ المحدد من Cloud Run
 CMD exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080} 
