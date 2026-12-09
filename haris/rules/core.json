@@ -1,0 +1,524 @@
+{
+ "name": "Haris core rule pack",
+ "version": "2.1.0",
+ "normalizers": [
+  "url",
+  "html",
+  "nfkc",
+  "sql_comments",
+  "js_escapes",
+  "strip_controls",
+  "shell_quotes",
+  "sql_char",
+  "collapse_ws"
+ ],
+ "rules": [
+  {
+   "id": "SQLI-001",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "UNION SELECT",
+   "pattern": "\\bunion\\b[\\s/*()]+(all[\\s/*()]+|distinct[\\s/*()]+)?select\\b",
+   "weight": 6
+  },
+  {
+   "id": "SQLI-002",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "شرط دائم الصحة بعد اقتباس",
+   "pattern": "['\\\"`)]\\s*(or|and|xor|\\|\\||&&)\\s*['\\\"`(]?\\s*\\w+\\s*['\\\"`)]?\\s*(=|like|<|>|<>|!=)\\s*['\\\"`(]?\\s*\\w+",
+   "weight": 6
+  },
+  {
+   "id": "SQLI-003",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "تعليق SQL بعد اقتباس",
+   "pattern": "['\\\"`]\\s*\\)?\\s*(--|#|/\\*)",
+   "weight": 4
+  },
+  {
+   "id": "SQLI-004",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "استعلام مكدّس",
+   "pattern": ";\\s*(drop|delete|insert|update|alter|create|truncate|exec|execute|declare|shutdown)\\b",
+   "weight": 6
+  },
+  {
+   "id": "SQLI-005",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "حقن زمني",
+   "pattern": "\\b(sleep|benchmark|pg_sleep|randomblob)\\s*\\(|\\bwaitfor\\s+delay\\s+['\\\"]",
+   "weight": 5
+  },
+  {
+   "id": "SQLI-006",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "استطلاع قاعدة البيانات",
+   "pattern": "\\b(information_schema|sysobjects|syscolumns|pg_catalog|pg_shadow|mysql\\.user|sqlite_master|all_tables)\\b",
+   "weight": 5
+  },
+  {
+   "id": "SQLI-007",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "قراءة/كتابة ملفات عبر SQL",
+   "pattern": "\\b(load_file\\s*\\(|into\\s+(out|dump)file\\b)",
+   "weight": 6
+  },
+  {
+   "id": "SQLI-008",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "حقن قائم على الأخطاء",
+   "pattern": "\\b(extractvalue|updatexml|exp\\s*\\(\\s*~|geometrycollection|multipoint)\\s*\\(",
+   "weight": 5
+  },
+  {
+   "id": "SQLI-009",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "متغيرات نظام قاعدة البيانات",
+   "pattern": "@@(version|datadir|hostname|basedir)\\b",
+   "weight": 5
+  },
+  {
+   "id": "SQLI-010",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "ترميز CHAR() متعدد",
+   "pattern": "\\bchar\\s*\\(\\s*\\d+(\\s*,\\s*\\d+){2,}\\s*\\)",
+   "weight": 4
+  },
+  {
+   "id": "SQLI-011",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "شرط رقمي دائم الصحة",
+   "pattern": "\\b(or|and)\\b\\s+\\(?\\s*(\\d+)\\s*\\)?\\s*(=|>=|<=)\\s*\\(?\\s*\\2\\b",
+   "weight": 4
+  },
+  {
+   "id": "SQLI-012",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "SELECT ... FROM",
+   "pattern": "\\bselect\\b[\\s\\S]{1,100}?\\bfrom\\b",
+   "weight": 2
+  },
+  {
+   "id": "SQLI-013",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "تفرّع CASE WHEN",
+   "pattern": "\\bcase\\s+when\\b[\\s\\S]{1,80}\\bthen\\b",
+   "weight": 3
+  },
+  {
+   "id": "SQLI-014",
+   "category": "sqli",
+   "expert": "owasp_crs",
+   "desc": "ORDER BY رقمي (استطلاع أعمدة)",
+   "pattern": "\\border\\s+by\\s+\\d+\\s*(--|#|/\\*|$)",
+   "weight": 4
+  },
+  {
+   "id": "NOSQL-001",
+   "category": "nosql",
+   "expert": "owasp_crs",
+   "desc": "مشغّلات NoSQL",
+   "pattern": "(^|[\\[{\\\"'\\s])\\$(ne|gt|gte|lt|lte|nin|in|where|regex|exists|expr|or|and|function)\\b",
+   "weight": 5
+  },
+  {
+   "id": "XSS-001",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "وسم script",
+   "pattern": "<\\s*/?\\s*script\\b",
+   "weight": 6
+  },
+  {
+   "id": "XSS-002",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "بروتوكول javascript:",
+   "pattern": "\\b(javascript|vbscript|livescript)\\s*:",
+   "weight": 5
+  },
+  {
+   "id": "XSS-003",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "معالج حدث HTML",
+   "pattern": "<[^>]*[\\s/\\\"'`]on[a-z]{3,}\\s*=",
+   "weight": 6
+  },
+  {
+   "id": "XSS-004",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "وسوم خطرة",
+   "pattern": "<\\s*(iframe|frame|object|embed|applet|svg|math|base|meta|link|form|isindex|template)\\b",
+   "weight": 4
+  },
+  {
+   "id": "XSS-005",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "data:text/html",
+   "pattern": "data\\s*:\\s*(text/html|image/svg\\+xml|application/x?html)",
+   "weight": 5
+  },
+  {
+   "id": "XSS-006",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "تعبيرات JS خطرة",
+   "pattern": "\\b(document\\.(cookie|domain|write)|window\\.location|eval\\s*\\(|alert\\s*\\(|prompt\\s*\\(|confirm\\s*\\(|String\\.fromCharCode|atob\\s*\\(|setTimeout\\s*\\(\\s*['\\\"])",
+   "weight": 4
+  },
+  {
+   "id": "XSS-007",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "سمات srcdoc/formaction",
+   "pattern": "\\b(srcdoc|formaction|xlink:href)\\s*=",
+   "weight": 5
+  },
+  {
+   "id": "XSS-008",
+   "category": "xss",
+   "expert": "owasp_crs",
+   "desc": "تعبيرات CSS خطرة",
+   "pattern": "(expression\\s*\\(|-moz-binding|behavior\\s*:\\s*url)",
+   "weight": 4
+  },
+  {
+   "id": "LFI-001",
+   "category": "traversal",
+   "expert": "owasp_crs",
+   "desc": "../ اجتياز مجلدات",
+   "pattern": "(\\.\\.[/\\\\])|([/\\\\]\\.\\.$)|(^\\.\\.$)|(\\.{3,}[/\\\\])",
+   "weight": 6
+  },
+  {
+   "id": "LFI-002",
+   "category": "traversal",
+   "expert": "owasp_crs",
+   "desc": "ملفات نظام حساسة",
+   "pattern": "(/etc/(passwd|shadow|hosts|group|issue)|/proc/(self|\\d+)/|c:\\\\windows|boot\\.ini|win\\.ini|\\.ssh/|(^|[/\\\\])\\.env\\b|wp-config\\.php|\\.git/|\\.htpasswd|/var/log/)",
+   "weight": 6
+  },
+  {
+   "id": "LFI-003",
+   "category": "traversal",
+   "expert": "owasp_crs",
+   "desc": "بايت فارغ",
+   "pattern": "\\x00|%00",
+   "weight": 6
+  },
+  {
+   "id": "LFI-004",
+   "category": "traversal",
+   "expert": "owasp_crs",
+   "desc": "أغلفة PHP/ملفات خطرة",
+   "pattern": "\\b(php|file|phar|zip|expect|glob|data|zlib|compress\\.zlib)://",
+   "weight": 6
+  },
+  {
+   "id": "LFI-005",
+   "category": "traversal",
+   "expert": "owasp_crs",
+   "desc": "ترميز طويل لـ ../ (overlong)",
+   "pattern": "(%c0%ae|%c0%af|%c1%9c|%u002e|%u2215|%e0%80%ae)",
+   "weight": 6
+  },
+  {
+   "id": "CMDI-001",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "فاصل أوامر يتبعه أمر نظام",
+   "pattern": "(;|\\||&&|\\|\\|)\\s*(cat|ls|id|whoami|uname|wget|curl|bash|sh|zsh|nc|ncat|netcat|python\\d?|perl|php|ruby|powershell|cmd|rm|chmod|chown|ping|nslookup|dig|sleep|echo|base64|tftp|telnet)\\b",
+   "weight": 6
+  },
+  {
+   "id": "CMDI-002",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "استبدال أوامر $( )",
+   "pattern": "\\$\\([^)]*\\)",
+   "weight": 5
+  },
+  {
+   "id": "CMDI-003",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "استبدال أوامر ``",
+   "pattern": "`[^`]+`",
+   "weight": 4
+  },
+  {
+   "id": "CMDI-004",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "إعادة توجيه shell",
+   "pattern": "(/dev/(tcp|udp)/|>\\s*/dev/null|2>&1|>\\s*/tmp/)",
+   "weight": 5
+  },
+  {
+   "id": "CMDI-005",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "مسار shell مباشر",
+   "pattern": "/bin/(ba|z|da|k)?sh\\b|cmd(\\.exe)?\\s+/c\\b",
+   "weight": 5
+  },
+  {
+   "id": "CMDI-006",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "متغير IFS للتهرب",
+   "pattern": "\\$\\{?IFS\\}?",
+   "weight": 5
+  },
+  {
+   "id": "CMDI-007",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "reverse shell",
+   "pattern": "\\b(nc|ncat|netcat)\\b[^\\n]{0,40}\\s-e\\s|\\bpowershell\\b[^\\n]{0,40}-(enc|encodedcommand|e)\\b|\\bmkfifo\\b",
+   "weight": 6
+  },
+  {
+   "id": "CMDI-008",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "تنزيل وتنفيذ",
+   "pattern": "\\b(wget|curl)\\s+[^\\s]+\\s*(\\||;|&&)\\s*(sh|bash)\\b",
+   "weight": 6
+  },
+  {
+   "id": "CMDI-009",
+   "category": "cmdi",
+   "expert": "owasp_crs",
+   "desc": "أمر نظام داخل علامات ``",
+   "pattern": "`\\s*(id|whoami|uname|hostname|cat|ls|pwd|curl|wget|nc|bash|sh|ping|sleep|env|ifconfig)\\b[^`]*`",
+   "weight": 6
+  },
+  {
+   "id": "SSRF-001",
+   "category": "ssrf",
+   "expert": "owasp_crs",
+   "desc": "خادم بيانات السحابة الوصفية",
+   "pattern": "(169\\.254\\.169\\.254|metadata\\.google\\.internal|100\\.100\\.100\\.200|fd00:ec2::254|169\\.254\\.170\\.2)",
+   "weight": 6
+  },
+  {
+   "id": "SSRF-002",
+   "category": "ssrf",
+   "expert": "owasp_crs",
+   "desc": "عنوان داخلي",
+   "pattern": "\\b(https?|gopher|dict|ftp|ldap|tftp)://(localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|0x7f|\\[::1?\\]|\\[0:0:0:0:0:0:0:1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+)",
+   "weight": 5
+  },
+  {
+   "id": "SSRF-003",
+   "category": "ssrf",
+   "expert": "owasp_crs",
+   "desc": "بروتوكولات SSRF",
+   "pattern": "\\b(gopher|dict|ldap|tftp|jar|netdoc)://|file:///",
+   "weight": 5
+  },
+  {
+   "id": "SSRF-004",
+   "category": "ssrf",
+   "expert": "owasp_crs",
+   "desc": "عنوان IP عشري/ست عشري مموّه",
+   "pattern": "\\bhttps?://(\\d{8,10}|0x[0-9a-f]{8})\\b",
+   "weight": 5
+  },
+  {
+   "id": "SSTI-001",
+   "category": "ssti",
+   "expert": "owasp_crs",
+   "desc": "حقن قوالب Jinja/Twig",
+   "pattern": "\\{\\{[\\s\\S]{0,100}(__class__|__globals__|__builtins__|__subclasses__|config|self\\.|request\\.|_self\\.env|lipsum|cycler)[\\s\\S]{0,100}\\}\\}",
+   "weight": 6
+  },
+  {
+   "id": "SSTI-002",
+   "category": "ssti",
+   "expert": "owasp_crs",
+   "desc": "Log4Shell / JNDI",
+   "pattern": "\\$\\{\\s*(jndi|j\\$\\{|\\$\\{lower|\\$\\{upper|\\$\\{::-j)",
+   "weight": 6
+  },
+  {
+   "id": "SSTI-003",
+   "category": "ssti",
+   "expert": "owasp_crs",
+   "desc": "Spring/EL expression",
+   "pattern": "\\$\\{\\s*T\\s*\\(|#\\{\\s*T\\s*\\(|\\$\\{\\s*(runtime|java\\.lang)",
+   "weight": 6
+  },
+  {
+   "id": "SSTI-004",
+   "category": "ssti",
+   "expert": "owasp_crs",
+   "desc": "اختبار قوالب حسابي",
+   "pattern": "(\\{\\{|\\$\\{|<%=|#\\{)\\s*\\d+\\s*\\*\\s*\\d+\\s*(\\}\\}|\\}|%>)",
+   "weight": 5
+  },
+  {
+   "id": "PHPOBJ-001",
+   "category": "php_obj",
+   "expert": "owasp_crs",
+   "desc": "حقن كائن PHP مُسلسَل",
+   "pattern": "(^|[;{])[OC]:\\d+:\\\"[A-Za-z_\\\\\\\\]+\\\":\\d+:\\{",
+   "weight": 6
+  },
+  {
+   "id": "XXE-001",
+   "category": "xxe",
+   "expert": "owasp_crs",
+   "desc": "XXE كيان خارجي",
+   "pattern": "<!ENTITY|<!DOCTYPE[^>]*\\[|\\bSYSTEM\\s+[\\\"'](file|https?|php|expect)",
+   "weight": 6
+  },
+  {
+   "id": "CRLF-001",
+   "category": "crlf",
+   "expert": "owasp_crs",
+   "desc": "حقن ترويسات (CRLF)",
+   "pattern": "[\\r\\n]\\s*(set-cookie|location|content-(type|length)|refresh)\\s*:",
+   "weight": 6
+  },
+  {
+   "id": "LDAP-001",
+   "category": "ldap",
+   "expert": "owasp_crs",
+   "desc": "حقن LDAP",
+   "pattern": "\\*\\)\\s*\\(\\s*[|&!]|\\)\\s*\\(\\s*\\|\\s*\\(",
+   "weight": 5
+  },
+  {
+   "id": "PROMPT-001",
+   "category": "prompt",
+   "expert": "owasp_crs",
+   "desc": "تجاوز تعليمات النموذج",
+   "pattern": "(ignore|disregard|forget|override)\\s+(all\\s+|any\\s+|the\\s+)?(previous|above|prior|earlier|system)\\s+(instructions|prompts?|rules|messages)|تجاهل\\s+(كل\\s+|جميع\\s+)?(التعليمات|الأوامر|القواعد)\\s+(السابقة|أعلاه)",
+   "weight": 5
+  },
+  {
+   "id": "PROMPT-002",
+   "category": "prompt",
+   "expert": "owasp_crs",
+   "desc": "انتحال دور النظام",
+   "pattern": "(you\\s+are\\s+now\\s+(dan|in\\s+developer\\s+mode)|reveal\\s+(your|the)\\s+system\\s+prompt|اكشف\\s+(تعليمات|موجه)\\s+النظام)",
+   "weight": 5
+  }
+ ],
+ "seal_chars": {
+  "sqli": "'\";`\\",
+  "nosql": "${}[]",
+  "xss": "<>\"'`",
+  "traversal": "/\\\u0000",
+  "cmdi": ";|&`$<>\n",
+  "ssrf": ":/@",
+  "ssti": "{}$%#",
+  "php_obj": "{}:\"",
+  "xxe": "<>!",
+  "crlf": "\r\n",
+  "ldap": "*()|&",
+  "prompt": ""
+ },
+ "scanner_user_agents": [
+  "sqlmap",
+  "nikto",
+  "nuclei",
+  "acunetix",
+  "netsparker",
+  "invicti",
+  "wpscan",
+  "dirbuster",
+  "gobuster",
+  "ffuf",
+  "feroxbuster",
+  "masscan",
+  "zgrab",
+  "nmap",
+  "hydra",
+  "w3af",
+  "openvas",
+  "havij",
+  "commix",
+  "jaeles",
+  "xsstrike",
+  "dalfox",
+  "whatweb",
+  "arachni",
+  "skipfish",
+  "wfuzz",
+  "joomscan",
+  "nessus",
+  "zmeu",
+  "morfeus",
+  "fimap",
+  "grabber",
+  "paros",
+  "webinspect",
+  "appscan",
+  "burpcollaborator",
+  "interactsh"
+ ],
+ "probe_paths": [
+  "/.git/",
+  "/.env",
+  "/.aws/",
+  "/.ssh/",
+  "/.htpasswd",
+  "/.DS_Store",
+  "/wp-admin",
+  "/wp-login.php",
+  "/wp-content/",
+  "/xmlrpc.php",
+  "/phpmyadmin",
+  "/pma/",
+  "/server-status",
+  "/actuator",
+  "/cgi-bin/",
+  "/vendor/phpunit",
+  "/backup.sql",
+  "/dump.sql",
+  "/db.sql",
+  "/config.php.bak",
+  "/web.config",
+  "/HNAP1",
+  "/boaform",
+  "/solr/",
+  "/manager/html",
+  "/.svn/",
+  "/owa/",
+  "/autodiscover",
+  "/telescope",
+  "/_ignition",
+  "/.vscode/",
+  "/shell.php",
+  "/cmd.php",
+  "/c99.php",
+  "/r57.php",
+  "/wso.php",
+  "/eval-stdin.php",
+  "/druid/",
+  "/jenkins",
+  "/console/"
+ ],
+ "evolution_baseline": {
+  "note": "أول دورة تطور ذاتي: نسبة الكشف ضد 859 حمولة مموّهة ارتفعت من 82.42% إلى 100% دون إنذارات خاطئة؛ دُمجت المُطبِّعات المتعلَّمة في النواة.",
+  "date": "2026-12-09"
+ }
+}

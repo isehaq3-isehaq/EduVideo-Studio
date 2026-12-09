@@ -15,8 +15,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # 🛡️ إعدادات حارس: Cloud Run يضع بروكسي واحداً أمام التطبيق
+# HARIS_EVOLVE_HOURS: دورة تطور ذاتي كل 24 ساعة. لحفظ ما يتعلّمه النظام بين إعادات التشغيل
+# عرّف HARIS_GCS_BUCKET في Cloud Run (يمكن استخدام نفس GCS_BUCKET_NAME).
 ENV HARIS_TRUSTED_HOPS=1 \
-    HARIS_DATA_DIR=/tmp/haris
+    HARIS_DATA_DIR=/tmp/haris \
+    HARIS_EVOLVE_HOURS=24
 
 # 🔒 تشغيل التطبيق بمستخدم عادي بدل root لتقليل أثر أي اختراق
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app

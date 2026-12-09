@@ -1,80 +1,92 @@
 """
-حارس — توقيعات كشف محاولات الاختراق.
+حارس — محرّك القواعد.
 
-كل توقيع ينتمي إلى فئة (sqli / xss / traversal / cmdi / ssrf / ...) وله وزن.
-تُفك ترميزات المدخلات (URL / HTML / unicode) قبل الفحص حتى لا يتهرّب المهاجم بالترميز.
+يحمّل حزمة القواعد الأساسية (rules/core.json، مشتركة مع درع PHP) + القواعد والمُطبِّعات
+التي تعلّمها النظام بنفسه (learned_rules.json في مجلد البيانات)، ويعيد التحميل تلقائياً عند تحديثها.
 """
 from __future__ import annotations
 
 import html
+import json
 import re
 import unicodedata
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import unquote_plus
 
-# (الفئة، الوصف، النمط، الوزن). الطلب يُحجب إذا بلغ مجموع الأوزان العتبة (افتراضياً 5).
-_RAW_SIGNATURES = [
-    # ---- حقن SQL ----
-    ("sqli", "UNION SELECT", r"\bunion\b[\s/*()]+(all[\s/*()]+)?select\b", 6),
-    ("sqli", "شرط دائم الصحة (OR 1=1)", r"['\"`)]\s*(or|and|\|\||&&)\s*['\"`(]?\s*\w+\s*['\"`)]?\s*(=|like|<|>)\s*['\"`(]?\s*\w+", 6),
-    ("sqli", "تعليق بعد علامة اقتباس", r"['\"`]\s*\)?\s*(--|#|/\*)", 4),
-    ("sqli", "استعلام مُكدّس", r";\s*(drop|delete|insert|update|alter|create|truncate|exec)\b", 6),
-    ("sqli", "حقن زمني/أعمى", r"\b(sleep|benchmark|pg_sleep|waitfor\s+delay)\s*\(?", 5),
-    ("sqli", "استطلاع قاعدة البيانات", r"\b(information_schema|sysobjects|pg_catalog|mysql\.user|sqlite_master)\b", 5),
-    ("sqli", "دوال قراءة ملفات SQL", r"\b(load_file|into\s+(out|dump)file)\b", 6),
-    # ---- XSS ----
-    ("xss", "وسم script", r"<\s*/?\s*script\b", 6),
-    ("xss", "بروتوكول javascript:", r"\b(javascript|vbscript)\s*:", 5),
-    ("xss", "معالج حدث HTML", r"<[^>]*\bon[a-z]{3,}\s*=", 6),
-    ("xss", "وسوم خطرة", r"<\s*(iframe|object|embed|svg|math|base|meta|link|form)\b", 4),
-    ("xss", "data:text/html", r"data\s*:\s*text/html", 5),
-    ("xss", "تعبيرات JS خطرة", r"\b(document\.cookie|document\.domain|window\.location|eval\s*\(|alert\s*\(|prompt\s*\(|String\.fromCharCode)", 4),
-    # ---- اجتياز المسارات ----
-    ("traversal", "../ اجتياز مجلدات", r"(\.\.[/\\])|([/\\]\.\.$)|(^\.\.$)", 6),
-    ("traversal", "ملفات نظام حساسة", r"(/etc/(passwd|shadow|hosts)|/proc/self|c:\\windows|boot\.ini|\.ssh/|\.env\b|wp-config\.php|\.git/)", 6),
-    ("traversal", "بايت فارغ", r"\x00", 6),
-    ("traversal", "غلاف PHP خطِر", r"\b(php|file|phar|zip|expect|glob)://", 6),
-    # ---- حقن أوامر النظام ----
-    ("cmdi", "فاصل أوامر يتبعه أمر نظام", r"(;|\||&&)\s*(cat|ls|id|whoami|uname|wget|curl|bash|sh|nc|ncat|python\d?|perl|php|ruby|powershell|cmd|rm|chmod|chown|ping|nslookup)\b", 6),
-    ("cmdi", "استبدال أوامر $( )", r"\$\([^)]*\)", 5),
-    ("cmdi", "استبدال أوامر بعلامة ``", r"`[^`]+`", 4),
-    ("cmdi", "إعادة توجيه shell", r"(/dev/tcp/|>\s*/dev/null|2>&1)", 5),
-    # ---- SSRF ----
-    ("ssrf", "خادم بيانات السحابة الوصفية", r"(169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|fd00:ec2::254)", 6),
-    ("ssrf", "عنوان محلي داخلي", r"\b(https?|gopher|dict|ftp)://(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)", 5),
-    # ---- حقن القوالب / التعابير ----
-    ("ssti", "حقن قوالب", r"(\{\{.*(__class__|__globals__|config|self|request).*\}\}|\$\{.*(jndi|java|runtime).*\})", 6),
-    ("ssti", "Log4Shell / JNDI", r"\$\{\s*jndi\s*:", 6),
-    # ---- حقن تعليمات الذكاء الاصطناعي ----
-    ("prompt", "محاولة تجاوز تعليمات النموذج", r"(ignore|disregard|forget)\s+(all\s+|the\s+)?(previous|above|prior|system)\s+(instructions|prompt|rules)|تجاهل\s+(كل\s+|جميع\s+)?(التعليمات|الأوامر)\s+(السابقة|أعلاه)", 5),
-]
-
-SIGNATURES = [(c, d, re.compile(p, re.IGNORECASE | re.DOTALL), w) for c, d, p, w in _RAW_SIGNATURES]
-
-# حروف "مُسدّة" لكل فئة: تُستخدم في الترقيع الافتراضي (virtual patch).
-# بعد رصد هجوم من فئة معينة على حقل معين، يُمنع ظهور هذه الحروف في ذلك الحقل نهائياً.
-SEAL_CHARS = {
-    "sqli": "'\";`\\",
-    "xss": "<>\"'`",
-    "traversal": "/\\\x00",
-    "cmdi": ";|&`$<>\n",
-    "ssrf": ":/@",
-    "ssti": "{}$%",
-    "prompt": "",
-}
+RULES_DIR = Path(__file__).parent / "rules"
+CORE = json.loads((RULES_DIR / "core.json").read_text("utf-8"))
+SEAL_CHARS = CORE["seal_chars"]
+RX_FLAGS = re.IGNORECASE | re.DOTALL
 
 CATEGORY_AR = {
-    "sqli": "حقن SQL",
-    "xss": "حقن سكربتات (XSS)",
-    "traversal": "اجتياز المسارات",
-    "cmdi": "حقن أوامر النظام",
-    "ssrf": "تزوير الطلبات من الخادم (SSRF)",
-    "ssti": "حقن القوالب",
-    "prompt": "حقن تعليمات الذكاء الاصطناعي",
-    "virtual_patch": "سدّ افتراضي",
-    "banned": "عنوان محظور",
-    "rate_limit": "تجاوز حد الطلبات",
+    "sqli": "حقن SQL", "nosql": "حقن NoSQL", "xss": "حقن سكربتات (XSS)", "traversal": "اجتياز المسارات",
+    "cmdi": "حقن أوامر النظام", "ssrf": "تزوير الطلبات من الخادم (SSRF)", "ssti": "حقن القوالب",
+    "php_obj": "حقن كائنات PHP", "xxe": "كيانات XML خارجية (XXE)", "crlf": "حقن الترويسات (CRLF)",
+    "ldap": "حقن LDAP", "prompt": "حقن تعليمات الذكاء الاصطناعي", "anomaly": "سلوك شاذ",
+    "protocol": "مخالفة بروتوكول HTTP", "scanner": "أداة مسح/روبوت هجومي", "brute_force": "تخمين كلمات المرور",
+    "threat_intel": "عنوان معروف بالخطورة", "virtual_patch": "سدّ افتراضي", "banned": "عنوان محظور",
+    "rate_limit": "تجاوز حد الطلبات", "suspicious": "مشبوه",
 }
+
+
+# ----------------------------------------------------------------------
+# المُطبِّعات: تفك أساليب التمويه قبل الفحص. الأساسية مفعّلة دائماً،
+# والاختيارية يفعّلها محرك التطور عندما يكتشف الفريق الأحمر تهرّباً تعالجه.
+# ----------------------------------------------------------------------
+def _n_url(s: str) -> str:
+    for _ in range(3):
+        prev, s = s, unquote_plus(s)
+        if s == prev:
+            break
+    return s
+
+
+def _n_html(s: str) -> str:
+    for _ in range(2):
+        prev, s = s, html.unescape(s)
+        if s == prev:
+            break
+    return s
+
+
+def _n_js_escapes(s: str) -> str:
+    def rep(m):
+        try:
+            return chr(int(m.group(1) or m.group(2) or m.group(3), 16))
+        except ValueError:
+            return m.group(0)
+    return re.sub(r"\\u\{?([0-9a-fA-F]{4,6})\}?|\\x([0-9a-fA-F]{2})|%u([0-9a-fA-F]{4})", rep, s)
+
+
+def _n_sql_char(s: str) -> str:
+    def rep(m):
+        try:
+            return "'" + "".join(chr(int(n)) for n in re.findall(r"\d+", m.group(1))) + "'"
+        except (ValueError, OverflowError):
+            return m.group(0)
+    s = re.sub(r"\bchar\s*\(\s*(\d+(?:\s*,\s*\d+)*)\s*\)", rep, s, flags=re.I)
+    return re.sub(r"\b0x([0-9a-f]{6,})\b",
+                  lambda m: "'" + bytes.fromhex(m.group(1) if len(m.group(1)) % 2 == 0 else "0" + m.group(1)).decode("latin-1") + "'",
+                  s, flags=re.I)
+
+
+NORMALIZERS = {
+    "url": _n_url,
+    "html": _n_html,
+    "nfkc": lambda s: unicodedata.normalize("NFKC", s),
+    "sql_comments": lambda s: re.sub(r"/\*.*?\*/", " ", s, flags=re.S),
+    # ---- اختيارية (تُفعّل بالتعلّم) ----
+    "js_escapes": _n_js_escapes,
+    "collapse_ws": lambda s: re.sub(r"[\s\x0b\x0c]+", " ", s),
+    "strip_backslash": lambda s: re.sub(r"\\(?=[A-Za-z/])", "", s),
+    "sql_char": _n_sql_char,
+    "string_concat": lambda s: re.sub(r"(['\"])\s*(\+|\|\||\.)\s*\1", "", s),
+    "shell_quotes": lambda s: re.sub(r"(?<=[A-Za-z])(''|\"\"|\\)(?=[A-Za-z])", "", s),
+    "path_dots": lambda s: s.replace("....//", "../").replace("..../", "../").replace("..;/", "../"),
+    "strip_controls": lambda s: re.sub(r"[\u200b-\u200f\u2060\ufeff\u00ad]", "", s),
+}
+OPTIONAL_NORMALIZERS = [n for n in NORMALIZERS if n not in CORE["normalizers"]]
 
 
 @dataclass
@@ -83,34 +95,68 @@ class Hit:
     description: str
     weight: int
     sample: str
+    rule_id: str = ""
+    expert: str = "owasp_crs"
 
 
-def normalize(value: str, rounds: int = 3) -> str:
-    """فك الترميز المتعدد (URL مزدوج، كيانات HTML، أشكال يونيكود) لكشف التهرّب."""
-    out = value
-    for _ in range(rounds):
-        prev = out
-        out = unquote_plus(out)
-        out = html.unescape(out)
-        if out == prev:
-            break
-    out = unicodedata.normalize("NFKC", out)
-    # إزالة تعليقات SQL المُضمّنة التي تُستخدم لتقطيع الكلمات: UN/**/ION
-    out = re.sub(r"/\*.*?\*/", " ", out)
-    return out
+class RuleEngine:
+    def __init__(self, learned_path: str | Path | None = None):
+        self.learned_path = Path(learned_path) if learned_path else None
+        self._mtime = None
+        self.reload()
+
+    def reload(self) -> None:
+        learned = {}
+        if self.learned_path and self.learned_path.exists():
+            try:
+                learned = json.loads(self.learned_path.read_text("utf-8"))
+                self._mtime = self.learned_path.stat().st_mtime
+            except (OSError, ValueError):
+                learned = {}
+        self.normalizer_names = list(CORE["normalizers"]) + [
+            n for n in learned.get("normalizers", []) if n in NORMALIZERS and n not in CORE["normalizers"]]
+        rules = list(CORE["rules"]) + [r for r in learned.get("rules", []) if r.get("status", "active") == "active"]
+        self.rules = []
+        for r in rules:
+            try:
+                self.rules.append((r, re.compile(r["pattern"], RX_FLAGS)))
+            except re.error:
+                continue
+
+    def maybe_reload(self) -> None:
+        if self.learned_path and self.learned_path.exists() and self.learned_path.stat().st_mtime != self._mtime:
+            self.reload()
+
+    def normalize(self, value: str, names: list[str] | None = None) -> str:
+        out = value
+        for name in names or self.normalizer_names:
+            out = NORMALIZERS[name](out)
+        return out
+
+    def inspect(self, value: str, normalizers: list[str] | None = None, extra_rules=None) -> list[Hit]:
+        if not value:
+            return []
+        variants = {value, self.normalize(value, normalizers)}
+        hits = []
+        for r, rx in list(self.rules) + list(extra_rules or []):
+            for text in variants:
+                m = rx.search(text)
+                if m:
+                    hits.append(Hit(r["category"], r["desc"], int(r["weight"]), m.group(0)[:80], r["id"], r.get("expert", "owasp_crs")))
+                    break
+        return hits
+
+
+DEFAULT_ENGINE = RuleEngine()
 
 
 def inspect_value(value: str) -> list[Hit]:
-    if not value:
-        return []
-    text = normalize(value)
-    hits = []
-    for cat, desc, rx, weight in SIGNATURES:
-        m = rx.search(text)
-        if m:
-            hits.append(Hit(cat, desc, weight, m.group(0)[:80]))
-    return hits
+    return DEFAULT_ENGINE.inspect(value)
 
 
-def score(hits: list[Hit]) -> int:
+def normalize(value: str) -> str:
+    return DEFAULT_ENGINE.normalize(value)
+
+
+def score(hits) -> int:
     return sum(h.weight for h in hits)
